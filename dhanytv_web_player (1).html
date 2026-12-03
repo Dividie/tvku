@@ -1,0 +1,2892 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NontonAPAAJA</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/shaka-player@4.7.11/dist/shaka-player.compiled.js"></script>
+    <style>
+      :root {
+        --bg: #060813;
+        --panel: #0d1024;
+        --surf: #161a38;
+        --surf2: #1f2550;
+        --tx: #eef0fc;
+        --mut: #8e94c0;
+        --ac: #ea580c;
+        --ac2: #db2777;
+        --live: #ff3d6e;
+        --card: rgba(255, 255, 255, 0.045);
+        --ring: rgba(255, 255, 255, 0.1);
+        --grad: linear-gradient(115deg, #ea580c 0%, #e23f41 55%, #db2777 100%);
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      html,
+      body {
+        height: 100%;
+        width: 100%;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--tx);
+        font-family:
+          system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          Arial,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+
+      button {
+        background: none;
+        border: 0;
+        cursor: pointer;
+      }
+
+      svg {
+        width: 1.2rem;
+        height: 1.2rem;
+        fill: currentColor;
+        display: block;
+      }
+
+      /* Layar Kunci PIN */
+      .lock-screen {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.25rem;
+        background-color: var(--bg);
+        background-image:
+          radial-gradient(
+            circle at 20% 15%,
+            rgba(234, 88, 12, 0.24),
+            transparent 50%
+          ),
+          radial-gradient(
+            circle at 85% 85%,
+            rgba(219, 39, 119, 0.22),
+            transparent 50%
+          );
+      }
+
+      .lock-card {
+        width: 100%;
+        max-width: 22.5rem;
+        background: var(--panel);
+        border: 1px solid var(--ring);
+        border-radius: 1.5rem;
+        padding: 1.75rem 1.5rem;
+        text-align: center;
+        box-shadow: 0 1.5rem 3.5rem rgba(0, 0, 0, 0.65);
+      }
+
+      .lock-brand {
+        font-size: 1.55rem;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        margin-bottom: 0.35rem;
+      }
+
+      .lock-brand i {
+        font-style: normal;
+        background: var(--grad);
+        color: #fff;
+        border-radius: 0.32em;
+        padding: 0 0.34em;
+        margin-left: 0.14em;
+        font-size: 0.8em;
+      }
+
+      .lock-sub {
+        color: var(--mut);
+        font-size: 0.84rem;
+        margin-bottom: 1.25rem;
+      }
+
+      .pin-dots {
+        display: flex;
+        justify-content: center;
+        gap: 0.85rem;
+        margin-bottom: 0.65rem;
+      }
+
+      .pin-dots span {
+        width: 0.95rem;
+        height: 0.95rem;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.25);
+        background: transparent;
+        transition: all 0.15s ease;
+      }
+
+      .pin-dots span.filled {
+        background: var(--ac);
+        border-color: var(--ac);
+        box-shadow: 0 0 0.65rem rgba(234, 88, 12, 0.7);
+        transform: scale(1.1);
+      }
+
+      .pin-dots.shake {
+        animation: shakeAnim 0.35s ease;
+      }
+
+      @keyframes shakeAnim {
+        0%,
+        100% {
+          transform: translateX(0);
+        }
+        25% {
+          transform: translateX(-8px);
+        }
+        50% {
+          transform: translateX(8px);
+        }
+        75% {
+          transform: translateX(-5px);
+        }
+      }
+
+      .pin-err {
+        min-height: 1.2rem;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: #fb7185;
+        margin-bottom: 0.85rem;
+      }
+
+      .pin-pad {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.65rem;
+      }
+
+      .pin-key {
+        height: 3.35rem;
+        border-radius: 1rem;
+        background: var(--card);
+        border: 1px solid var(--ring);
+        font-size: 1.25rem;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition:
+          background 0.12s ease,
+          transform 0.08s ease;
+      }
+
+      .pin-key:hover {
+        background: var(--surf2);
+        border-color: var(--ac);
+      }
+
+      .pin-key:active {
+        transform: scale(0.95);
+      }
+
+      .pin-key.fn {
+        font-size: 0.85rem;
+        color: var(--mut);
+      }
+
+      /* Aplikasi Utama */
+      #app {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: row;
+        background-color: var(--bg);
+        background-image:
+          radial-gradient(
+            ellipse at 8% 0%,
+            rgba(234, 88, 12, 0.18),
+            transparent 52%
+          ),
+          radial-gradient(
+            ellipse at 100% 100%,
+            rgba(219, 39, 119, 0.16),
+            transparent 50%
+          );
+      }
+
+      .stage {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 0.9rem 0.45rem 0.9rem 0.9rem;
+        gap: 0.75rem;
+      }
+
+      .screen {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        border-radius: 1.25rem;
+        overflow: hidden;
+        background: #000;
+        box-shadow:
+          0 1rem 2.5rem rgba(0, 0, 0, 0.55),
+          0 0 0 1px var(--ring);
+        -webkit-user-select: none;
+        user-select: none;
+      }
+
+      .screen video {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: contain;
+        background: #000;
+      }
+
+      .v-hidden {
+        visibility: hidden;
+      }
+
+      .top-bar,
+      .bot-bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        display: flex;
+        align-items: center;
+        padding: 0.85rem 1rem;
+        z-index: 4;
+        transition: opacity 0.25s ease;
+      }
+
+      .top-bar {
+        top: 0;
+        background: linear-gradient(rgba(0, 0, 0, 0.82), transparent);
+        padding-bottom: 1.8rem;
+        gap: 0.65rem;
+      }
+
+      .bot-bar {
+        bottom: 0;
+        background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+        padding-top: 1.8rem;
+        gap: 0.5rem;
+      }
+
+      .ch-num-badge {
+        background: var(--grad);
+        color: #fff;
+        font-weight: 800;
+        font-size: 0.85rem;
+        padding: 0.18rem 0.6rem;
+        border-radius: 0.55rem;
+        font-variant-numeric: tabular-nums;
+        flex: none;
+      }
+
+      .ch-title-wrap {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .ch-title-wrap b {
+        display: block;
+        font-size: 1.05rem;
+        font-weight: 800;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+      }
+
+      .ch-title-wrap small {
+        display: block;
+        color: #cfd4f5;
+        font-size: 0.78rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .live-pill {
+        background: rgba(255, 61, 110, 0.22);
+        border: 1px solid rgba(255, 61, 110, 0.55);
+        color: #fff;
+        border-radius: 99px;
+        padding: 0.38rem 0.9rem;
+        font-weight: 800;
+        font-size: 0.78rem;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        letter-spacing: 0.03em;
+      }
+
+      .live-pill::before {
+        content: "";
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 50%;
+        background: var(--live);
+        box-shadow: 0 0 0.5rem var(--live);
+      }
+
+      .spacer {
+        flex: 1;
+      }
+
+      .ctrl-icon-btn {
+        width: 2.55rem;
+        height: 2.55rem;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(18, 20, 40, 0.72);
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        color: #fff;
+        transition: background 0.15s ease;
+      }
+
+      .ctrl-icon-btn:hover {
+        background: rgba(255, 255, 255, 0.22);
+      }
+
+      .state-overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 1.5rem;
+        background: radial-gradient(
+          circle at 50% 35%,
+          rgba(234, 88, 12, 0.22),
+          #05071a 68%
+        );
+      }
+
+      .state-overlay.hide {
+        display: none;
+      }
+
+      .spinner {
+        width: 2.8rem;
+        height: 2.8rem;
+        border-radius: 50%;
+        border: 0.26rem solid rgba(255, 255, 255, 0.14);
+        border-top-color: var(--ac);
+        border-right-color: var(--ac2);
+        animation: spin 0.8s linear infinite;
+        margin-bottom: 0.9rem;
+      }
+
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+
+      .state-overlay h3 {
+        font-size: 1.15rem;
+        font-weight: 800;
+        margin-bottom: 0.35rem;
+      }
+
+      .state-overlay p {
+        color: #b9bee8;
+        font-size: 0.85rem;
+        max-width: 26rem;
+        line-height: 1.5;
+      }
+
+      .retry-btn {
+        margin-top: 1rem;
+        padding: 0.6rem 1.4rem;
+        border-radius: 99px;
+        background: var(--grad);
+        color: #fff;
+        font-weight: 700;
+        font-size: 0.85rem;
+      }
+
+      /* Bar Bawah Video */
+      .simple-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.6rem;
+        padding: 0.15rem 0.1rem;
+      }
+
+      .source-select {
+        flex: 1;
+        min-width: 13rem;
+        max-width: 24rem;
+        background: var(--panel);
+        border: 1px solid var(--ring);
+        color: var(--tx);
+        border-radius: 99px;
+        padding: 0.58rem 1.1rem;
+        font-size: 0.86rem;
+        font-weight: 700;
+        cursor: pointer;
+        outline: none;
+      }
+
+      .source-select:focus {
+        border-color: var(--ac);
+      }
+
+      .nav-btns {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      .nav-pill-btn {
+        background: var(--panel);
+        border: 1px solid var(--ring);
+        color: var(--tx);
+        border-radius: 99px;
+        padding: 0.58rem 1.15rem;
+        font-size: 0.86rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        transition:
+          background 0.15s ease,
+          border-color 0.15s ease;
+      }
+
+      .nav-pill-btn:hover {
+        background: var(--surf2);
+        border-color: var(--ac);
+      }
+
+      .nav-pill-btn.active-proxy {
+        border-color: #22c55e;
+        color: #86efac;
+      }
+
+      /* Panel Daftar Saluran */
+      .panel {
+        width: 33%;
+        min-width: 21rem;
+        max-width: 31rem;
+        margin: 0.9rem 0.9rem 0.9rem 0.45rem;
+        border-radius: 1.25rem;
+        border: 1px solid var(--ring);
+        background: var(--panel);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 1rem 1.1rem 0.55rem;
+        gap: 0.5rem;
+      }
+
+      .brand {
+        font-size: 1.25rem;
+        font-weight: 800;
+        letter-spacing: -0.04em;
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .brand i {
+        font-style: normal;
+        background: var(--grad);
+        color: #fff;
+        border-radius: 0.32em;
+        padding: 0 0.32em;
+        margin-left: 0.15em;
+        font-size: 0.8em;
+      }
+
+      .head-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+
+      .group-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        background: var(--card);
+        border: 1px solid var(--ring);
+        border-radius: 99px;
+        padding: 0.45rem 0.85rem;
+        font-size: 0.82rem;
+        font-weight: 700;
+        max-width: 11rem;
+      }
+
+      .group-pill span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .group-pill em {
+        font-style: normal;
+        color: var(--mut);
+        font-size: 0.76rem;
+      }
+
+      .lock-pill {
+        background: var(--card);
+        border: 1px solid var(--ring);
+        border-radius: 99px;
+        padding: 0.45rem 0.7rem;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--mut);
+      }
+
+      .lock-pill:hover {
+        border-color: var(--ac);
+        color: #fff;
+      }
+
+      .now-card {
+        display: flex;
+        align-items: center;
+        margin: 0.25rem 0.95rem 0.55rem;
+        padding: 0.6rem 0.85rem;
+        border-radius: 1rem;
+        background: var(--surf);
+        border: 1px solid var(--ring);
+        gap: 0.75rem;
+      }
+
+      .ch-logo {
+        width: 2.65rem;
+        height: 2.65rem;
+        border-radius: 0.75rem;
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        background: linear-gradient(135deg, #2c3470, #171b3c);
+        color: #fff;
+        font-weight: 800;
+        font-size: 1.05rem;
+      }
+
+      .ch-logo img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        padding: 0.25rem;
+      }
+
+      .now-meta {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .now-meta b {
+        display: block;
+        font-size: 0.92rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .now-meta small {
+        display: block;
+        color: var(--mut);
+        font-size: 0.75rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-top: 0.1rem;
+      }
+
+      .now-num {
+        font-size: 1.45rem;
+        font-weight: 800;
+        color: var(--ac);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .search-box {
+        padding: 0.2rem 0.95rem 0.55rem;
+        position: relative;
+      }
+
+      .search-box input {
+        width: 100%;
+        background: var(--card);
+        border: 1px solid var(--ring);
+        border-radius: 99px;
+        padding: 0.62rem 1rem 0.62rem 2.55rem;
+        font-size: 0.88rem;
+        outline: none;
+      }
+
+      .search-box input:focus {
+        border-color: var(--ac);
+      }
+
+      .search-box svg {
+        position: absolute;
+        left: 1.75rem;
+        top: 50%;
+        transform: translateY(-55%);
+        color: var(--mut);
+        width: 1.05rem;
+        height: 1.05rem;
+        pointer-events: none;
+      }
+
+      .ch-list {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 0.15rem 0.55rem 0.75rem;
+      }
+
+      .ch-list::-webkit-scrollbar {
+        width: 0.38rem;
+      }
+
+      .ch-list::-webkit-scrollbar-thumb {
+        background: var(--ring);
+        border-radius: 99px;
+      }
+
+      .ch-item {
+        display: flex;
+        align-items: center;
+        margin-bottom: 0.15rem;
+        border-radius: 0.85rem;
+        transition: background 0.12s ease;
+      }
+
+      .ch-item:hover {
+        background: var(--surf);
+      }
+
+      .ch-item.active {
+        background: var(--surf2);
+      }
+
+      .ch-btn {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        align-items: center;
+        padding: 0.45rem 0.5rem 0.45rem 0.35rem;
+        text-align: left;
+        gap: 0.65rem;
+      }
+
+      .ch-no {
+        width: 2.1rem;
+        text-align: right;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--mut);
+        font-variant-numeric: tabular-nums;
+        flex: none;
+      }
+
+      .ch-item.active .ch-no,
+      .ch-item.active .ch-name b {
+        color: var(--ac);
+      }
+
+      .ch-name {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .ch-name b {
+        display: block;
+        font-size: 0.88rem;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .ch-name small {
+        display: block;
+        font-size: 0.72rem;
+        color: var(--mut);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .eq {
+        display: none;
+        align-items: flex-end;
+        height: 0.9rem;
+        gap: 0.14rem;
+        margin-right: 0.25rem;
+      }
+
+      .ch-item.active .eq {
+        display: flex;
+      }
+
+      .eq i {
+        width: 0.18rem;
+        background: var(--ac);
+        border-radius: 2px;
+        animation: eqAnim 0.85s ease-in-out infinite;
+      }
+
+      .eq i:nth-child(2) {
+        animation-delay: 0.25s;
+      }
+
+      .eq i:nth-child(3) {
+        animation-delay: 0.5s;
+      }
+
+      @keyframes eqAnim {
+        0%,
+        100% {
+          height: 25%;
+        }
+        50% {
+          height: 100%;
+        }
+      }
+
+      .fav-btn {
+        width: 2.4rem;
+        height: 2.4rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--mut);
+        flex: none;
+      }
+
+      .fav-btn svg {
+        width: 1.05rem;
+        height: 1.05rem;
+        opacity: 0.38;
+      }
+
+      .fav-btn.on svg {
+        opacity: 1;
+        color: #ffc61a;
+      }
+
+      .load-more-btn {
+        width: 100%;
+        padding: 0.72rem;
+        margin-top: 0.35rem;
+        border-radius: 0.85rem;
+        background: var(--card);
+        border: 1px solid var(--ring);
+        font-weight: 700;
+        font-size: 0.82rem;
+        text-align: center;
+      }
+
+      .empty-msg {
+        text-align: center;
+        color: var(--mut);
+        padding: 2.2rem 1rem;
+        font-size: 0.88rem;
+      }
+
+      /* Modal */
+      .modal {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: rgba(3, 5, 16, 0.78);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+      }
+
+      .modal-box {
+        background: var(--panel);
+        border: 1px solid var(--ring);
+        border-radius: 1.35rem;
+        width: 100%;
+        max-width: 26rem;
+        max-height: 82vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .modal-head {
+        padding: 1rem 1.25rem 0.65rem;
+        font-size: 1.05rem;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .modal-body {
+        overflow-y: auto;
+        padding: 0.25rem 0.6rem 0.8rem;
+      }
+
+      .proxy-form {
+        padding: 0.5rem 0.65rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.65rem;
+      }
+
+      .proxy-form p {
+        font-size: 0.82rem;
+        color: var(--mut);
+        line-height: 1.45;
+      }
+
+      .proxy-form input {
+        width: 100%;
+        background: var(--card);
+        border: 1px solid var(--ring);
+        border-radius: 0.75rem;
+        padding: 0.65rem 0.85rem;
+        font-size: 0.85rem;
+        outline: none;
+      }
+
+      .proxy-form input:focus {
+        border-color: var(--ac);
+      }
+
+      .opt-row {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.72rem 0.9rem;
+        border-radius: 0.85rem;
+        font-size: 0.9rem;
+        font-weight: 700;
+        text-align: left;
+      }
+
+      .opt-row:hover {
+        background: var(--surf);
+      }
+
+      .opt-row.on {
+        background: var(--surf2);
+        color: var(--ac);
+      }
+
+      .opt-row small {
+        color: var(--mut);
+        font-weight: 600;
+      }
+
+      .tabs-row {
+        display: flex;
+        background: var(--card);
+        border: 1px solid var(--ring);
+        border-radius: 99px;
+        margin: 0.9rem 1rem 0.4rem;
+        padding: 0.22rem;
+      }
+
+      .tab-btn {
+        flex: 1;
+        text-align: center;
+        padding: 0.5rem 0.4rem;
+        border-radius: 99px;
+        font-size: 0.84rem;
+        font-weight: 800;
+        color: var(--mut);
+      }
+
+      .tab-btn.on {
+        background: var(--grad);
+        color: #fff;
+      }
+
+      .modal-foot {
+        padding: 0.7rem 1rem;
+        border-top: 1px solid var(--ring);
+        display: flex;
+        justify-content: flex-end;
+        gap: 0.5rem;
+      }
+
+      .done-btn {
+        padding: 0.55rem 1.4rem;
+        border-radius: 99px;
+        background: var(--grad);
+        color: #fff;
+        font-weight: 800;
+        font-size: 0.85rem;
+      }
+
+      .sec-btn {
+        padding: 0.55rem 1.1rem;
+        border-radius: 99px;
+        background: var(--card);
+        border: 1px solid var(--ring);
+        color: var(--tx);
+        font-weight: 700;
+        font-size: 0.85rem;
+      }
+
+      .toast {
+        position: fixed;
+        top: 1.2rem;
+        left: 50%;
+        transform: translateX(-50%);
+        background: var(--surf2);
+        border: 1px solid var(--ring);
+        color: #fff;
+        padding: 0.6rem 1.2rem;
+        border-radius: 99px;
+        font-size: 0.82rem;
+        font-weight: 700;
+        z-index: 60;
+        box-shadow: 0 0.6rem 1.5rem rgba(0, 0, 0, 0.45);
+      }
+
+      @media (max-width: 860px) {
+        #app {
+          flex-direction: column;
+        }
+        .stage {
+          flex: none;
+          padding: 0;
+          gap: 0;
+        }
+        .screen {
+          border-radius: 0;
+          aspect-ratio: 16 / 9;
+          max-height: 44vh;
+        }
+        .simple-bar {
+          padding: 0.55rem 0.75rem;
+          background: var(--panel);
+          border-bottom: 1px solid var(--ring);
+        }
+        .panel {
+          width: 100%;
+          max-width: none;
+          min-width: 0;
+          flex: 1;
+          margin: 0;
+          border-radius: 0;
+          border: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Layar Kunci PIN -->
+    <div class="lock-screen" id="lockScreen">
+      <div class="lock-card">
+        <div class="lock-brand">Nonton<i>APAAJA</i></div>
+        <p class="lock-sub">Masukkan 4 digit kode PIN akses pribadi</p>
+        <div class="pin-dots" id="pinDots">
+          <span></span>
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+        <div class="pin-err" id="pinError"></div>
+        <div class="pin-pad" id="pinPad">
+          <button type="button" class="pin-key" data-digit="1">1</button>
+          <button type="button" class="pin-key" data-digit="2">2</button>
+          <button type="button" class="pin-key" data-digit="3">3</button>
+          <button type="button" class="pin-key" data-digit="4">4</button>
+          <button type="button" class="pin-key" data-digit="5">5</button>
+          <button type="button" class="pin-key" data-digit="6">6</button>
+          <button type="button" class="pin-key" data-digit="7">7</button>
+          <button type="button" class="pin-key" data-digit="8">8</button>
+          <button type="button" class="pin-key" data-digit="9">9</button>
+          <button type="button" class="pin-key fn" data-action="clear">
+            Hapus
+          </button>
+          <button type="button" class="pin-key" data-digit="0">0</button>
+          <button type="button" class="pin-key fn" data-action="back">⌫</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Aplikasi Utama (Tersembunyi hingga PIN valid) -->
+    <div id="app" hidden>
+      <section class="stage">
+        <div class="screen" id="playerScreen">
+          <video id="videoEl" autoplay></video>
+
+          <div class="top-bar">
+            <span class="ch-num-badge" id="topNum">-</span>
+            <div class="ch-title-wrap">
+              <b id="topName">NontonAPAAJA</b>
+              <small id="topGroup">Memuat daftar saluran...</small>
+            </div>
+          </div>
+
+          <div class="bot-bar">
+            <button type="button" class="live-pill" id="liveBtn">LIVE</button>
+            <span class="spacer"></span>
+            <button
+              type="button"
+              class="ctrl-icon-btn"
+              id="muteBtn"
+              title="Suara"
+              aria-label="Suara"
+            ></button>
+            <button
+              type="button"
+              class="ctrl-icon-btn"
+              id="qualityBtn"
+              title="Kualitas & Trek"
+              aria-label="Kualitas"
+            ></button>
+            <button
+              type="button"
+              class="ctrl-icon-btn"
+              id="fsBtn"
+              title="Layar Penuh"
+              aria-label="Layar Penuh"
+            ></button>
+          </div>
+
+          <div class="state-overlay" id="stateOverlay">
+            <div class="spinner" id="stateSpinner"></div>
+            <h3 id="stateTitle">Memuat Saluran...</h3>
+            <p id="stateDesc">Mengambil daftar saluran terbaru...</p>
+            <button type="button" class="retry-btn" id="retryBtn" hidden>
+              Coba Sumber Lain
+            </button>
+          </div>
+        </div>
+
+        <!-- Bar Kontrol Ringkas -->
+        <div class="simple-bar">
+          <select
+            id="playlistSelect"
+            class="source-select"
+            title="Pilih Sumber Playlist"
+            aria-label="Pilih Sumber Playlist"
+          >
+            <option value="all">★ Semua Sumber Gabungan (Auto-Fallback)</option>
+            <option value="trias_tvzt">Trias1/tv-zt (GitHub)</option>
+            <option value="astream">Tesjiwa/A-Stream (GitHub & Tunnel)</option>
+            <option value="dhanytv">dhasap/dhanytv (Auto-Update GitHub)</option>
+            <option value="indonesia_m3u">
+              TV Nasional & Daerah Indonesia
+            </option>
+            <option value="tahoe">fk0u/tahoe-tv (GitHub)</option>
+            <option value="windozalmi">windozalmi/Playlist_IPTV_Pribadi</option>
+            <option value="iptv_org_id">iptv-org (Indonesia)</option>
+            <option value="iptv_org_all">iptv-org (Global)</option>
+          </select>
+
+          <div class="nav-btns">
+            <button
+              type="button"
+              class="nav-pill-btn"
+              id="proxyBtn"
+              title="Atur Cloudflare Worker Proxy"
+            >
+              CORS Proxy: ON
+            </button>
+            <button type="button" class="nav-pill-btn" id="prevBtn">
+              ◀ Prev
+            </button>
+            <button type="button" class="nav-pill-btn" id="nextBtn">
+              Next ▶
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="panel">
+        <div class="panel-head">
+          <div class="brand">Nonton<i>APAAJA</i></div>
+          <div class="head-actions">
+            <button type="button" class="group-pill" id="groupBtn">
+              <span id="groupLabel">Semua</span>
+              <em id="groupCount">0</em>
+            </button>
+            <button
+              type="button"
+              class="lock-pill"
+              id="lockAppBtn"
+              title="Kunci Web"
+            >
+              Kunci
+            </button>
+          </div>
+        </div>
+
+        <div class="now-card">
+          <div class="ch-logo" id="nowLogo">TV</div>
+          <div class="now-meta">
+            <b id="nowName">Pilih Saluran</b>
+            <small id="nowGroup">Siap memutar</small>
+          </div>
+          <div class="now-num" id="nowNum">-</div>
+        </div>
+
+        <div class="search-box">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"
+            />
+          </svg>
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="Cari saluran (mis. MNCTV, RCTI, SCTV)..."
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="ch-list" id="channelList"></div>
+      </aside>
+    </div>
+
+    <!-- Modal Pilih Grup -->
+    <div class="modal" id="groupModal" hidden>
+      <div class="modal-box">
+        <div class="modal-head">
+          <span>Pilih Kategori / Grup</span>
+          <button type="button" id="closeGroupModal">✕</button>
+        </div>
+        <div class="modal-body" id="groupList"></div>
+      </div>
+    </div>
+
+    <!-- Modal Kualitas / Audio / Subtitle -->
+    <div class="modal" id="qualityModal" hidden>
+      <div class="modal-box">
+        <div class="tabs-row">
+          <button type="button" class="tab-btn on" data-tab="v">Video</button>
+          <button type="button" class="tab-btn" data-tab="a">Audio</button>
+          <button type="button" class="tab-btn" data-tab="t">Teks</button>
+        </div>
+        <div class="modal-body" id="qualityBody"></div>
+        <div class="modal-foot">
+          <button type="button" class="done-btn" id="closeQualityModal">
+            Selesai
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Pengaturan Cloudflare Worker CORS Proxy -->
+    <div class="modal" id="proxyModal" hidden>
+      <div class="modal-box">
+        <div class="modal-head">
+          <span>Cloudflare Worker CORS Proxy</span>
+          <button type="button" id="closeProxyModal">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="proxy-form">
+            <p>
+              URL Cloudflare Worker dan kunci rahasia sudah ditanam permanen
+              agar tidak dipakai orang lain:
+            </p>
+            <input
+              type="url"
+              id="cfWorkerInput"
+              placeholder="https://dhanytv-proxy.davidatthoriq87.workers.dev"
+              autocomplete="off"
+            />
+            <input
+              type="password"
+              id="cfSecretInput"
+              placeholder="Kunci Rahasia Worker"
+              autocomplete="off"
+            />
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="sec-btn" id="resetProxyBtn">
+            Reset Default
+          </button>
+          <button type="button" class="done-btn" id="saveProxyBtn">
+            Simpan
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        const $ = (id) => document.getElementById(id);
+
+        // Daftar PIN Akses & Konfigurasi Proxy Pribadi
+        const VALID_PINS = ["0023", "3434", "8888"];
+        const DEFAULT_CF_WORKER =
+          "https://dhanytv-proxy.davidatthoriq87.workers.dev";
+        const DEFAULT_PROXY_SECRET = "NontonAPAAJA_Priv8_2026";
+
+        const ICONS = {
+          vol: '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>',
+          mute: '<svg viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a9 9 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/></svg>',
+          tune: '<svg viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></svg>',
+          fs: '<svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>',
+          star: '<svg viewBox="0 0 24 24"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>',
+        };
+
+        // Playlist bawaan indonesia.m3u (95 saluran nasional & daerah)
+        const EMBEDDED_INDONESIA_M3U = `#EXTM3U
+#EXTINF:-1 tvg-id="AhsanTV.id@SD" tvg-logo="https://i.imgur.com/dZdUbYd.png" group-title="Religious",Ahsan TV
+https://5bf7b725107e5.streamlock.net/ahsantv/ahsantv/playlist.m3u8
+#EXTINF:-1 tvg-id="AKTV.id@SD" tvg-logo="https://i.imgur.com/DUY5WXf.png" http-referrer="https://aktvuhfdigital.tv/Livestream/aktv" group-title="General",AKTV (1080p)
+https://akativi.siar.us/live/akativi.m3u8
+#EXTINF:-1 tvg-id="AlWafaTarim.id@SD" tvg-logo="https://i.ibb.co/3yfMjmf/logo-3.png" group-title="Religious",Al Wafa Tarim (720p)
+https://ammedia.siar.us/ammedia/live/playlist.m3u8
+#EXTINF:-1 tvg-id="AngelTV.in@Indonesia" tvg-logo="https://i.imgur.com/qKLEGU7.png" group-title="Religious",Angel TV Indonesia (720p)
+https://janya-digimix.akamaized.net/vglive-sk-234616/indonesia/ngrp:angelindonesia_all/playlist.m3u8
+#EXTINF:-1 tvg-id="AstroBlitarTV.id@SD" tvg-logo="https://i.imgur.com/rORKbGw.png" http-referrer="https://abtelevisi.com/" group-title="General",Astro Blitar TV (720p)
+https://5bf7b725107e5.streamlock.net/abtv/abtv/playlist.m3u8
+#EXTINF:-1 tvg-id="BalikpapanTV.id@SD" tvg-logo="https://i.imgur.com/P3whqna.png" group-title="General",Balikpapan TV (720p)
+http://122.248.43.242:1935/BALIKPAPANTV/_definst_/myStream/playlist.m3u8
+#EXTINF:-1 tvg-id="BandungTV.id@SD" tvg-logo="https://i.postimg.cc/JzqSzcj9/200px-Logo-bdg-tv-2016.png" group-title="General",Bandung TV (360p)
+http://202.150.153.254:65500/bandungtvWEBSITE.m3u8
+#EXTINF:-1 tvg-id="BanjarTV.id@SD" tvg-logo="https://i.imgur.com/TA76a10.png" group-title="Daerah",Banjar TV (720p)
+https://banjartv.siar.us/banjartv/live/playlist.m3u8
+#EXTINF:-1 tvg-id="BantenTV.id@SD" tvg-logo="https://i.imgur.com/tbtF40p.png" group-title="Daerah",Banten TV (720p)
+https://5bf7b725107e5.streamlock.net/bantentv/bantentv/playlist.m3u8
+#EXTINF:-1 tvg-id="BMSTV.id@SD" tvg-logo="https://i.imgur.com/snMxng5.png" group-title="Daerah",BMS TV (720p)
+https://5bf7b725107e5.streamlock.net/bmstv/bmstv/playlist.m3u8
+#EXTINF:-1 tvg-id="BRTV.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/id/1/1f/Logo_BRTV.png" group-title="Daerah",BRTV (Indonesia) (720p)
+https://5bf7b725107e5.streamlock.net/brtv/brtv/playlist.m3u8
+#EXTINF:-1 tvg-id="BTV.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/BTV_%28Indonesia%29_logo_%282025%29.svg/960px-BTV_%28Indonesia%29_logo_%282025%29.svg.png" group-title="News",BTV (Indonesia) (1080p)
+https://lnd0t3b922.tenbytecdn.com/ta-sg1/90369cf5-6ac2-411d-b3d0-15fae10a2e2c/master.m3u8
+#EXTINF:-1 tvg-id="CarubanTV.id@HD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/3/3a/CarubanTV%28Low-res%29.png" http-referrer="https://stream.carubantv.id" group-title="Daerah",Caruban TV (1080p)
+https://stream.carubantv.id/hls/0/stream.m3u8
+#EXTINF:-1 tvg-id="CNBCIndonesia.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/CNBC_Indonesia_2025.svg/960px-CNBC_Indonesia_2025.svg.png" group-title="Business",CNBC Indonesia
+https://video.detik.com/livecnbc/smil:cnbctv/chunklist_w1279679883_b384000_sleng.m3u8
+#EXTINF:-1 tvg-id="CNNIndonesia.id@SD" tvg-logo="https://i.imgur.com/l0JyOrm.png" group-title="News",CNN Indonesia
+https://video.detik.com/livecnn/smil:cnntv/chunklist_w268557525_b384000_sleng.m3u8
+#EXTINF:-1 tvg-id="DAAITV.id@SD" tvg-logo="https://i.imgur.com/YC7JCHo.png" group-title="Religious",DAAI TV
+https://pull.daaiplus.com/live-DAAIPLUS/live-DAAIPLUS_HD.m3u8
+#EXTINF:-1 tvg-id="DensFoodChannel.id@SD" tvg-logo="https://picture.dens.tv/wp/img/tvchannels_v1/340x160/1687501416_tvchannels_v1.jpg" group-title="Cooking",Dens Food Channel
+https://op-flashcon-digdayahd-1.dens.tv/h/h221/02.m3u8
+#EXTINF:-1 tvg-id="DhohoTV.id@SD" tvg-logo="https://i.imgur.com/4Khyyfh.png" group-title="General",Dhoho TV (720p)
+https://dhohotv.siar.us/dhohotv/live/playlist.m3u8
+#EXTINF:-1 tvg-id="DMITV.id@SD" tvg-logo="https://static.promediateknologi.id/promedia/network/1167/desktop/images/logo.png" group-title="Religious",DMI TV (576i)
+https://tvstreamcast.com/tawaftv.m3u8
+#EXTINF:-1 tvg-id="DutaTV.id@SD" tvg-logo="https://i.imgur.com/B4JW54M.png" group-title="General",Duta TV (360p)
+https://dutatv.siar.us/dutatv/live/playlist.m3u8
+#EXTINF:-1 tvg-id="EfarinaTV.id@SD" tvg-logo="https://i.imgur.com/iYTimXh.png" http-referrer="https://live.efarinatv.net/" group-title="General",Efarina TV (720p)
+https://live.efarinatv.com/hls/bgtaufikganteng.m3u8
+#EXTINF:-1 tvg-id="FicomChannel.id@SD" tvg-logo="https://i.imgur.com/KMEf0Cc.png" group-title="Entertainment",Ficom Channel (720p)
+https://v3.siar.us/ficomchannel/live/playlist.m3u8
+#EXTINF:-1 tvg-id="GarudaTV.id@SD" tvg-logo="https://i.imgur.com/sXsAcZ3.png" group-title="General",Garuda TV (1080p)
+https://hgmtv.com:19360/garudatvlivestreaming/garudatvlivestreaming.m3u8
+#EXTINF:-1 tvg-id="IAmChannel.id@SD" tvg-logo="https://i.imgur.com/Gg6OcGT.png" http-referrer="https://iamchannel.org/" group-title="Religious",I Am Channel (576p)
+https://61146e7ab7a66.streamlock.net:8089/tes/1/chunklist.m3u8
+#EXTINF:-1 tvg-id="IndonesianaTV.id@SD" tvg-logo="https://i.imgur.com/192wiS1.png" http-referrer="https://indonesiana.tv/" group-title="Entertainment",Indonesiana.TV (720p)
+https://tvstreamcast.com/indonesiana.m3u8
+#EXTINF:-1 tvg-id="JambiTV.id@SD" tvg-logo="https://static.wikia.nocookie.net/logopedia/images/1/15/Jambi_TV.png" group-title="General",Jambi TV
+https://jambitv.globaldigitalcore.com/hls/sah5tu7Eiveepohyieyie3OoteL2anga.m3u8
+#EXTINF:-1 tvg-id="JawaPosTV.id@Jakarta" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/7/77/Jawa_Pos_TV_2024.svg/960px-Jawa_Pos_TV_2024.svg.png" group-title="General",Jawa Pos TV Jakarta (720p)
+http://122.248.43.242:1935/JAWAPOSTVJKT/_definst_/myStream/playlist.m3u8
+#EXTINF:-1 tvg-id="JekTV.id@SD" tvg-logo="https://i.imgur.com/wh75d1f.png" group-title="General",Jek TV (720p)
+http://27.124.81.245:1935/jektv/myStream/playlist.m3u8
+#EXTINF:-1 tvg-id="JTV.id@SD" tvg-logo="https://i.imgur.com/mIDWIQk.png" group-title="General",JTV (720p)
+http://122.248.43.242:1935/JTVSURABAYA/_definst_/myStream/playlist.m3u8
+#EXTINF:-1 tvg-id="JTV.id@Kediri" tvg-logo="https://i.imgur.com/mIDWIQk.png" group-title="General",JTV Kediri (1080p)
+http://122.248.43.242:1935/JTVKEDIRI/_definst_/myStream/playlist.m3u8
+#EXTINF:-1 tvg-id="JTV.id@Madiun" tvg-logo="https://i.imgur.com/mIDWIQk.png" group-title="General",JTV Madiun (720p)
+http://122.248.43.242:1935/JTVMADIUN/_definst_/myStream/playlist.m3u8
+#EXTINF:-1 tvg-id="JTV.id@Malang" tvg-logo="https://i.imgur.com/mIDWIQk.png" group-title="General",JTV Malang (480p)
+http://122.248.43.242:1935/JTVMALANG/_definst_/myStream/playlist.m3u8
+#EXTINF:-1 tvg-id="KawanuaTV.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/5/5f/Logo_kawanua_tv.png" group-title="General",Kawanua TV (720p)
+http://122.248.43.242:1935/KAWANUATV/_definst_/myStream/playlist.m3u8
+#EXTINF:-1 tvg-id="KilisuciTV.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/id/e/e4/Kilisuci_TV_NEW_LOGO_2016.png" group-title="General",Kilisuci TV
+https://5bf7b725107e5.streamlock.net/kstv/kstv/playlist.m3u8
+#EXTINF:-1 tvg-id="MadaniTV.id@SD" tvg-logo="https://i.imgur.com/8aonQ0v.png" group-title="Religious",Madani TV (720p)
+https://stream.asianastream.com/madani/madanitv.smil/playlist.m3u8
+#EXTINF:-1 tvg-id="MaduTV.id@SD" tvg-logo="https://i.imgur.com/cKpgbgW.png" group-title="General",Madu TV (1080p)
+https://re1.siar.us/madutv/hd720/playlist.m3u8
+#EXTINF:-1 tvg-id="Moji.id@SD" tvg-logo="https://i.imgur.com/mM9zapJ.png" group-title="General",Moji (480p)
+https://op-flashcon-digdayahd-1.dens.tv/h/h207/01.m3u8
+#EXTINF:-1 tvg-id="MQTV.id@SD" tvg-logo="https://i.imgur.com/d8dQo6E.png" group-title="Religious",MQTV (720p)
+https://5bf7b725107e5.streamlock.net/mqtv/mqtv/playlist.m3u8
+#EXTINF:-1 tvg-id="MusicInformationChannel.id@SD" tvg-logo="https://i.imgur.com/OUPGCWG.png" group-title="Music",Music Information Channel (720p)
+https://mic.siar.us/mic/live/mic.m3u8
+#EXTINF:-1 tvg-id="NusantaraTV.id@SD" tvg-logo="https://i.imgur.com/viun5hj.png" group-title="General",Nusantara TV (1080p)
+https://nusantaratv.siar.us/nusantaratv/live/playlist.m3u8
+#EXTINF:-1 tvg-id="PadangTV.id@SD" tvg-logo="https://i.imgur.com/EL2BfxY.png" group-title="General",Padang TV (720p)
+http://122.248.43.242:1935/PADANGTV/_definst_/myStream/playlist.m3u8
+#EXTINF:-1 tvg-id="PKTV.id@SD" tvg-logo="https://i.imgur.com/mldv8Sf.png" group-title="Daerah",PKTV (480p)
+https://streaming.id18.tunnel.my.id/hls/stream.m3u8
+#EXTINF:-1 tvg-id="PONTV.id@SD" tvg-logo="https://i.imgur.com/P5erWzm.png" group-title="Daerah",PONTV (720p)
+http://122.248.43.242:1935/PONTV/_definst_/myStream/playlist.m3u8
+#EXTINF:-1 tvg-id="RadarTasikmalayaTV.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/1/1a/Logo_Radar_Tasikmalaya_TV.png" group-title="Daerah",Radar Tasikmalaya TV (720p)
+https://v2.siar.us/radartasikmalaya/live/playlist.m3u8
+#EXTINF:-1 tvg-id="RCTV.id@SD" tvg-logo="https://i.imgur.com/CyIlt0y.png" group-title="Daerah",RCTV (Indonesia) (720p)
+https://v10.siar.us/rctv/live/playlist.m3u8
+#EXTINF:-1 tvg-id="RinjaniTV.id@SD" tvg-logo="https://lombokindustries.com/assunnah/zone/img/rinjanitv.png" group-title="Education",Rinjani TV
+https://rinjanitv.cloud/hls/tvkabel.m3u8
+#EXTINF:-1 tvg-id="RodjaTV.id@SD" tvg-logo="https://i.imgur.com/XwCeHlC.png" group-title="Religious",Rodja TV (720p)
+https://rodjatv.com/rodjatv/live.m3u8
+#EXTINF:-1 tvg-id="SalamTV.id@SD" tvg-logo="https://i.imgur.com/00Ifzgo.png" group-title="Religious",Salam TV (720p)
+https://live.salamtelevisi.com/hls/0/stream.m3u8
+#EXTINF:-1 tvg-id="SaliraTV.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/6/6b/Logo_Salira_TV.png" group-title="Culture",Salira TV (720p)
+https://live.salira.tv/p/3870/hybrid/play.m3u8
+#EXTINF:-1 tvg-id="SMTV.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/id/6/6e/Logo_SMTV_Sumedang.png" group-title="Daerah",SMTV (720p)
+https://e.siar.us/live/smtv.m3u8
+#EXTINF:-1 tvg-id="StaraTV.id@SumedangMajalengka" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/9/91/Stara_TV_Sumedang_fix.png" group-title="Daerah",Stara TV (720p)
+https://stream.staratv.id/hls/0/stream.m3u8
+#EXTINF:-1 tvg-id="StaraTV.id@Bandung" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/9/91/Stara_TV_Sumedang_fix.png" group-title="Daerah",Stara TV Bandung (1080p)
+https://bandung.staratv.id/hls/0/stream.m3u8
+#EXTINF:-1 tvg-id="StaraTV.id@Bojonegoro" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/9/91/Stara_TV_Sumedang_fix.png" group-title="Daerah",Stara TV Bojonegoro (720p)
+https://bojonegoro.staratv.id/hls/stream.m3u8
+#EXTINF:-1 tvg-id="StaraTV.id@Cianjur" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/9/91/Stara_TV_Sumedang_fix.png" group-title="Daerah",Stara TV Cianjur (720p)
+https://cianjur.staratv.id/hls/0/stream.m3u8
+#EXTINF:-1 tvg-id="StaraTV.id@Jakarta" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/9/91/Stara_TV_Sumedang_fix.png" group-title="Daerah",Stara TV Jakarta (1080p)
+https://jakarta.staratv.id/hls/0/stream.m3u8
+#EXTINF:-1 tvg-id="StaraTV.id@Malang" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/9/91/Stara_TV_Sumedang_fix.png" group-title="Daerah",Stara TV Malang (1080p)
+https://malang.staratv.id/hls/0/stream.m3u8
+#EXTINF:-1 tvg-id="StaraTV.id@Parahyangan" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/9/91/Stara_TV_Sumedang_fix.png" group-title="Daerah",Stara TV Parahyangan (720p)
+https://parahyangan.staratv.id/hls/0/stream.m3u8
+#EXTINF:-1 tvg-id="SuaraSurabayaVisualRadio.id@Surabaya" tvg-logo="https://upload.wikimedia.org/wikipedia/id/f/f8/Suara_Surabaya.svg" group-title="News",Suara Surabaya Visual Radio (720p)
+https://ssfm.siar.us/ssfm/live/playlist.m3u8
+#EXTINF:-1 tvg-id="TATV.id@SD" tvg-logo="https://i.imgur.com/1f0EC7t.png" group-title="Daerah",TATV (720p)
+https://v2.siar.us/tatv/live.sdp/playlist.m3u8
+#EXTINF:-1 tvg-id="TV9Nusantara.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/id/e/ed/TV9_Nusantara.png" group-title="Religious",TV 9 Nusantara (720p)
+https://5bf7b725107e5.streamlock.net/tv9/tv9/playlist.m3u8
+#EXTINF:-1 tvg-id="TVMu.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/id/d/d0/TvMu.png" group-title="Religious",TV Mu (720p)
+https://e.siar.us/live/tvmu.m3u8
+#EXTINF:-1 tvg-id="TVTabalong.id@SD" tvg-logo="https://i.imgur.com/2YhDH98.png" group-title="Daerah",TV Tabalong (720p)
+https://5bf7b725107e5.streamlock.net/tvtabalong/tvtabalong/playlist.m3u8
+#EXTINF:-1 tvg-id="tvOne.id@HD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/9/91/TvOne_2023.svg/960px-TvOne_2023.svg.png" group-title="News",tvOne HD (720p)
+https://op-group1-densxvisionhd-1.dens.tv/h/h40/01.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Aceh" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Aceh (720p)
+https://ott-balancer.tvri.go.id/live/eds/Aceh/hls/Aceh.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Bali" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Bali (480p)
+https://ott-balancer.tvri.go.id/live/eds/Bali/hls/Bali.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@BangkaBelitung" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Bangka Belitung (480p)
+https://ott-balancer.tvri.go.id/live/eds/Babel/hls/Babel.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Bengkulu" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Bengkulu (480p)
+https://ott-balancer.tvri.go.id/live/eds/Bengkulu/hls/Bengkulu.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@CentralJava" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Central Java (720p)
+https://ott-balancer.tvri.go.id/live/eds/Jateng/hls/Jateng.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@CentralKalimantan" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Central Kalimantan (480p)
+https://ott-balancer.tvri.go.id/live/eds/Kalteng/hls/Kalteng.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@CentralSulawesi" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Central Sulawesi (720p)
+https://ott-balancer.tvri.go.id/live/eds/Sulteng/hls/Sulteng.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@EastJava" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI East Java (720p)
+https://ott-balancer.tvri.go.id/live/eds/Jatim/hls/Jatim.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@EastKalimantan" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI East Kalimantan (720p)
+https://ott-balancer.tvri.go.id/live/eds/Kaltim/hls/Kaltim.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@EastNusaTenggara" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI East Nusa Tenggara (480p)
+https://ott-balancer.tvri.go.id/live/eds/NTT/hls/NTT.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Gorontalo" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Gorontalo (480p)
+https://ott-balancer.tvri.go.id/live/eds/Gorontalo/hls/Gorontalo.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Jakarta" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Jakarta (576i)
+https://ott-balancer.tvri.go.id/live/eds/DKI/hls/DKI.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Jambi" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Jambi (720p)
+https://ott-balancer.tvri.go.id/live/eds/Jambi/hls/Jambi.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Lampung" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Lampung (720p)
+https://ott-balancer.tvri.go.id/live/eds/Lampung/hls/Lampung.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Maluku" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Maluku (480p)
+https://ott-balancer.tvri.go.id/live/eds/Ambon/hls/Ambon.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@NorthSulawesi" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI North Sulawesi (1080p)
+https://ott-balancer.tvri.go.id/live/eds/Sulut/hls/Sulut.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@NorthSumatra" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI North Sumatra (1080p)
+https://ott-balancer.tvri.go.id/live/eds/Sumut/hls/Sumut.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Papua" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Papua (480p)
+https://ott-balancer.tvri.go.id/live/eds/Papua/hls/Papua.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Riau" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Riau (720p)
+https://ott-balancer.tvri.go.id/live/eds/Riau/hls/Riau.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@SouthKalimantan" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI South Kalimantan (720p)
+https://ott-balancer.tvri.go.id/live/eds/Kalsel/hls/Kalsel.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@SouthSulawesi" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI South Sulawesi (480p)
+https://ott-balancer.tvri.go.id/live/eds/Sulsel/hls/Sulsel.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@SouthSumatra" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI South Sumatra (480p)
+https://ott-balancer.tvri.go.id/live/eds/Sumsel/hls/Sumsel.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@SoutheastSulawesi" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Southeast Sulawesi (480p)
+https://ott-balancer.tvri.go.id/live/eds/Sultra/hls/Sultra.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@WestJava" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI West Java (480p)
+https://ott-balancer.tvri.go.id/live/eds/Jabar/hls/Jabar.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@WestKalimantan" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI West Kalimantan (480p)
+https://ott-balancer.tvri.go.id/live/eds/Kalbar/hls/Kalbar.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@WestNusaTenggara" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI West Nusa Tenggara (720p)
+https://ott-balancer.tvri.go.id/live/eds/NTB/hls/NTB.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@WestPapua" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI West Papua (1080p)
+https://ott-balancer.tvri.go.id/live/eds/Pabar/hls/Pabar.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@WestSulawesi" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI West Sulawesi (720p)
+https://ott-balancer.tvri.go.id/live/eds/Sulbar/hls/Sulbar.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@WestSumatra" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI West Sumatra (720p)
+https://ott-balancer.tvri.go.id/live/eds/Sumbar/hls/Sumbar.m3u8
+#EXTINF:-1 tvg-id="TVRI.id@Yogyakarta" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/TVRILogo2019.svg/960px-TVRILogo2019.svg.png" group-title="General",TVRI Yogyakarta (720p)
+https://ott-balancer.tvri.go.id/live/eds/Jogjakarta/hls/Jogjakarta.m3u8
+#EXTINF:-1 tvg-id="TVRIWorld.id@SD" tvg-logo="https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/TVRIWorld.png/960px-TVRIWorld.png" group-title="General",TVRI World (1080p)
+https://ott-balancer.tvri.go.id/live/eds/TVRIWorld/hls/TVRIWorld.m3u8
+#EXTINF:-1 tvg-id="UChannel.id@SD" tvg-logo="https://i.imgur.com/qxkb0cy.png" group-title="Religious",U Channel
+https://srs.u-channel.tv/live/uchannel-tv.m3u8
+#EXTINF:-1 tvg-id="UGTV.id@SD" tvg-logo="https://i.imgur.com/iEKDH26.png" group-title="Education",UGTV (720p)
+https://cdn.gunadarma.ac.id/streams/ugtv/ingestugtv.m3u8
+#EXTINF:-1 tvg-id="USMTV.id@SD" tvg-logo="https://usmtv.id/wp-content/uploads/2024/01/logo-large-1.png" group-title="Education",USM TV (1080p)
+https://play.fsa-stream.my.id/hls/siaran.m3u8
+#EXTINF:-1 group-title="Suplemen",RTV
+https://rtvstream.rtv.co.id:4555/hls/rtv.m3u8
+#EXTINF:-1 group-title="Suplemen",Magna Channel
+https://edge.medcom.id/live-edge/smil:magna.smil/playlist.m3u8
+#EXTINF:-1 group-title="Suplemen",TVRI Sport HD
+https://ott-balancer.tvri.go.id/live/eds/SportHD/hls/SportHD.m3u8`;
+
+        function loadStorage(key, fallback) {
+          try {
+            const raw = localStorage.getItem(key);
+            return raw === null ? fallback : JSON.parse(raw);
+          } catch (e) {
+            return fallback;
+          }
+        }
+
+        function saveStorage(key, value) {
+          try {
+            localStorage.setItem(key, JSON.stringify(value));
+          } catch (e) {}
+        }
+
+        const state = {
+          unlocked: false,
+          appInitialized: false,
+          pinBuffer: "",
+          channels: [],
+          filtered: [],
+          selectedGroup: "Semua",
+          searchQuery: "",
+          currentChannel: null,
+          favorites: loadStorage("naa_favs_v1", []),
+          workingSourceMap: loadStorage("naa_working_v1", {}),
+          tunnelUrl: loadStorage("naa_tunnel_v1", ""),
+          cfWorkerUrl: loadStorage("naa_cf_worker_v1", DEFAULT_CF_WORKER),
+          proxySecret: loadStorage("naa_cf_secret_v1", DEFAULT_PROXY_SECRET),
+          renderLimit: 90,
+          hls: null,
+          shaka: null,
+          playSession: 0,
+          attemptTimer: null,
+          syncTimer: null,
+          qualityTab: "v",
+          selectedQuality: { v: -1, a: -1, t: -1 },
+        };
+
+        // --- Sistem Kunci PIN ---
+        function updatePinDots() {
+          const dots = $("pinDots").querySelectorAll("span");
+          dots.forEach((dot, idx) => {
+            dot.classList.toggle("filled", idx < state.pinBuffer.length);
+          });
+        }
+
+        function handlePinDigit(digit) {
+          if (state.unlocked || state.pinBuffer.length >= 4) return;
+          $("pinError").textContent = "";
+          state.pinBuffer += digit;
+          updatePinDots();
+
+          if (state.pinBuffer.length === 4) {
+            if (VALID_PINS.includes(state.pinBuffer)) {
+              unlockApp();
+            } else {
+              $("pinError").textContent = "Kode PIN salah, coba lagi.";
+              $("pinDots").classList.remove("shake");
+              void $("pinDots").offsetWidth;
+              $("pinDots").classList.add("shake");
+              setTimeout(() => {
+                state.pinBuffer = "";
+                updatePinDots();
+              }, 350);
+            }
+          }
+        }
+
+        function unlockApp() {
+          state.unlocked = true;
+          state.pinBuffer = "";
+          updatePinDots();
+          sessionStorage.setItem("naa_unlocked", "1");
+          $("lockScreen").hidden = true;
+          $("app").hidden = false;
+
+          if (!state.appInitialized) {
+            state.appInitialized = true;
+            startMainApp();
+          } else if (state.currentChannel) {
+            playChannel(state.currentChannel);
+          }
+        }
+
+        function lockApp() {
+          state.unlocked = false;
+          state.pinBuffer = "";
+          updatePinDots();
+          sessionStorage.removeItem("naa_unlocked");
+          destroyPlayers();
+          $("app").hidden = true;
+          $("lockScreen").hidden = false;
+          $("pinError").textContent = "";
+        }
+
+        $("pinPad").addEventListener("click", (e) => {
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          if (btn.dataset.digit) {
+            handlePinDigit(btn.dataset.digit);
+          } else if (btn.dataset.action === "clear") {
+            state.pinBuffer = "";
+            $("pinError").textContent = "";
+            updatePinDots();
+          } else if (btn.dataset.action === "back") {
+            state.pinBuffer = state.pinBuffer.slice(0, -1);
+            $("pinError").textContent = "";
+            updatePinDots();
+          }
+        });
+
+        document.addEventListener("keydown", (e) => {
+          if (state.unlocked) return;
+          if (/^[0-9]$/.test(e.key)) {
+            handlePinDigit(e.key);
+          } else if (e.key === "Backspace") {
+            state.pinBuffer = state.pinBuffer.slice(0, -1);
+            $("pinError").textContent = "";
+            updatePinDots();
+          } else if (e.key === "Escape") {
+            state.pinBuffer = "";
+            $("pinError").textContent = "";
+            updatePinDots();
+          }
+        });
+
+        $("lockAppBtn").onclick = lockApp;
+
+        // --- Pemutar TV & Proxy ---
+        const videoEl = $("videoEl");
+        videoEl.playsInline = true;
+        videoEl.setAttribute("webkit-playsinline", "true");
+
+        $("muteBtn").innerHTML = ICONS.vol;
+        $("qualityBtn").innerHTML = ICONS.tune;
+        $("fsBtn").innerHTML = ICONS.fs;
+
+        function updateProxyBadge() {
+          const btn = $("proxyBtn");
+          if (state.cfWorkerUrl) {
+            btn.classList.add("active-proxy");
+            btn.textContent = "CORS Proxy: ON";
+          } else {
+            btn.classList.remove("active-proxy");
+            btn.textContent = "CORS Proxy";
+          }
+        }
+        updateProxyBadge();
+
+        let toastTimeout = null;
+        function showToast(message) {
+          const el = $("toast");
+          el.textContent = message;
+          el.hidden = false;
+          clearTimeout(toastTimeout);
+          toastTimeout = setTimeout(() => {
+            el.hidden = true;
+          }, 2800);
+        }
+
+        function setOverlay(mode, title, desc, showRetry) {
+          const overlay = $("stateOverlay");
+          if (mode === "hide") {
+            overlay.classList.add("hide");
+            return;
+          }
+          overlay.classList.remove("hide");
+          $("stateSpinner").hidden = mode !== "loading";
+          $("stateTitle").textContent = title || "";
+          $("stateDesc").textContent = desc || "";
+          $("retryBtn").hidden = !showRetry;
+        }
+
+        async function discoverTunnel() {
+          try {
+            const res = await fetch(
+              "https://raw.githubusercontent.com/Tesjiwa/A-Stream/HEAD/server.json?t=" +
+                Date.now(),
+              { cache: "no-store" },
+            );
+            if (!res.ok) return;
+            const json = await res.json();
+            const candidate = String(json.server_url || "")
+              .trim()
+              .replace(/\/+$/, "");
+            if (!candidate) return;
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 3500);
+            const pingRes = await fetch(candidate + "/api/ping", {
+              cache: "no-store",
+              signal: ctrl.signal,
+            });
+            clearTimeout(timer);
+            if (pingRes.ok) {
+              state.tunnelUrl = candidate;
+              saveStorage("naa_tunnel_v1", candidate);
+            }
+          } catch (e) {}
+        }
+
+        function canonicalChannelKey(name) {
+          return String(name || "")
+            .toLowerCase()
+            .replace(/\([^)]*\)/g, " ")
+            .replace(/\[[^\]]*\]/g, " ")
+            .replace(
+              /\b(hd|fhd|uhd|4k|sd|1080p|720p|480p|360p|576i|id|indonesia|vip|ott|backup|cadangan|server\s*\d+)\b/g,
+              " ",
+            )
+            .replace(/[^a-z0-9]/g, "");
+        }
+
+        function parseM3U(text, sourceTag) {
+          const lines = String(text || "").split(/\r?\n/);
+          const items = [];
+          let meta = null;
+
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i].trim();
+            if (!line) continue;
+
+            if (line.startsWith("#EXTINF:")) {
+              const commaIdx = line.indexOf(",");
+              const header =
+                commaIdx >= 0 ? line.slice(8, commaIdx) : line.slice(8);
+              const rawTitle =
+                commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : "Saluran TV";
+
+              const logoMatch = header.match(/tvg-logo="([^"]*)"/i);
+              const groupMatch = header.match(/group-title="([^"]*)"/i);
+              const idMatch = header.match(/tvg-id="([^"]*)"/i);
+              const refMatch = header.match(/http-referrer="([^"]*)"/i);
+              const uaMatch = header.match(/http-user-agent="([^"]*)"/i);
+
+              let group =
+                groupMatch && groupMatch[1]
+                  ? groupMatch[1].split(";")[0].trim()
+                  : "Umum";
+              if (!group || /^undefined$/i.test(group)) group = "Umum";
+
+              meta = {
+                name: rawTitle || "Saluran TV",
+                logo: logoMatch ? logoMatch[1].trim() : "",
+                group: group,
+                tvgId: idMatch ? idMatch[1].trim() : "",
+                referrer: refMatch ? refMatch[1].trim() : "",
+                userAgent: uaMatch ? uaMatch[1].trim() : "",
+                drmType: "",
+                drmKey: "",
+              };
+            } else if (line.startsWith("#EXTGRP:") && meta) {
+              const g = line.slice(8).trim();
+              if (g) meta.group = g;
+            } else if (line.startsWith("#EXTVLCOPT:") && meta) {
+              const opt = line.slice(11).trim();
+              if (/^http-referrer=/i.test(opt))
+                meta.referrer = opt.split("=").slice(1).join("=").trim();
+              if (/^http-user-agent=/i.test(opt))
+                meta.userAgent = opt.split("=").slice(1).join("=").trim();
+            } else if (line.startsWith("#KODIPROP:") && meta) {
+              const prop = line.slice(10).trim();
+              if (/license_type=/i.test(prop))
+                meta.drmType = prop.split("=").slice(1).join("=").trim();
+              if (/license_key=/i.test(prop))
+                meta.drmKey = prop.split("=").slice(1).join("=").trim();
+            } else if (!line.startsWith("#")) {
+              const streamUrl = line.split("|")[0].trim();
+              if (/^https?:\/\//i.test(streamUrl)) {
+                const isDash =
+                  /\.mpd(\?|$)/i.test(streamUrl) ||
+                  Boolean(meta && meta.drmKey);
+                const info = meta || {
+                  name: "Saluran " + (items.length + 1),
+                  logo: "",
+                  group: "Umum",
+                  tvgId: "",
+                  referrer: "",
+                  userAgent: "",
+                  drmType: "",
+                  drmKey: "",
+                };
+                items.push({
+                  name: info.name,
+                  logo: info.logo,
+                  group: info.group,
+                  tvgId: info.tvgId,
+                  source: {
+                    url: streamUrl,
+                    type: isDash ? "dash" : "hls",
+                    drmType: info.drmType || "",
+                    drmKey: info.drmKey || "",
+                    referrer: info.referrer || "",
+                    userAgent: info.userAgent || "",
+                    tag: sourceTag || "M3U",
+                  },
+                });
+              }
+              meta = null;
+            }
+          }
+          return items;
+        }
+
+        function mergeChannels(rawItems) {
+          const map = new Map();
+          for (let i = 0; i < rawItems.length; i++) {
+            const item = rawItems[i];
+            const key =
+              canonicalChannelKey(item.name) || item.name.toLowerCase();
+            if (!map.has(key)) {
+              map.set(key, {
+                id: key,
+                name:
+                  item.name.replace(/\s*\[[^\]]*\]/g, "").trim() || item.name,
+                logo: item.logo,
+                group: item.group,
+                sources: [item.source],
+              });
+            } else {
+              const existing = map.get(key);
+              if (!existing.logo && item.logo) existing.logo = item.logo;
+              if (
+                (existing.group === "Umum" || existing.group === "General") &&
+                item.group !== "Umum"
+              ) {
+                existing.group = item.group;
+              }
+              if (!existing.sources.some((s) => s.url === item.source.url)) {
+                existing.sources.push(item.source);
+              }
+            }
+          }
+          const result = Array.from(map.values());
+          result.forEach((ch, idx) => {
+            ch.number = idx + 1;
+          });
+          return result;
+        }
+
+        async function fetchTextSafe(url) {
+          try {
+            const res = await fetch(url, { cache: "no-store" });
+            if (!res.ok) return "";
+            return await res.text();
+          } catch (e) {
+            return "";
+          }
+        }
+
+        async function fetchGitHubRepoPlaylists(repo, fallbackFiles, tagLabel) {
+          let branch = "HEAD";
+          try {
+            const commitRes = await fetch(
+              "https://api.github.com/repos/" + repo + "/commits?per_page=1",
+              {
+                cache: "no-store",
+              },
+            );
+            if (commitRes.ok) {
+              const commits = await commitRes.json();
+              if (Array.isArray(commits) && commits[0] && commits[0].sha) {
+                branch = commits[0].sha;
+              }
+            }
+          } catch (e) {}
+
+          let filesToFetch = fallbackFiles.slice();
+          try {
+            const treeRes = await fetch(
+              "https://api.github.com/repos/" +
+                repo +
+                "/git/trees/" +
+                branch +
+                "?recursive=1",
+              { cache: "no-store" },
+            );
+            if (treeRes.ok) {
+              const treeData = await treeRes.json();
+              if (Array.isArray(treeData.tree)) {
+                const discovered = treeData.tree
+                  .filter(
+                    (node) =>
+                      node.type === "blob" && /\.(m3u8?|txt)$/i.test(node.path),
+                  )
+                  .map((node) => node.path);
+                if (discovered.length > 0) {
+                  filesToFetch = Array.from(
+                    new Set(discovered.concat(fallbackFiles)),
+                  ).slice(0, 8);
+                }
+              }
+            }
+          } catch (e) {}
+
+          const texts = await Promise.all(
+            filesToFetch.map((path) =>
+              fetchTextSafe(
+                "https://raw.githubusercontent.com/" +
+                  repo +
+                  "/" +
+                  branch +
+                  "/" +
+                  encodeURI(path) +
+                  "?t=" +
+                  Date.now(),
+              ),
+            ),
+          );
+
+          let combined = [];
+          texts.forEach((txt) => {
+            if (txt && txt.includes("#EXTINF")) {
+              combined = combined.concat(parseM3U(txt, tagLabel));
+            }
+          });
+          return combined;
+        }
+
+        async function fetchSourceByKey(sourceKey) {
+          if (sourceKey === "indonesia_m3u") {
+            return parseM3U(EMBEDDED_INDONESIA_M3U, "Indonesia M3U");
+          }
+          if (sourceKey === "trias_tvzt") {
+            return await fetchGitHubRepoPlaylists(
+              "Trias1/tv-zt",
+              [
+                "playlist.m3u",
+                "tv.m3u",
+                "iptv.m3u",
+                "index.m3u",
+                "indonesia.m3u",
+                "zt.m3u",
+              ],
+              "Trias1/tv-zt",
+            );
+          }
+          if (sourceKey === "astream") {
+            const repoItems = await fetchGitHubRepoPlaylists(
+              "Tesjiwa/A-Stream",
+              [
+                "playlist.m3u",
+                "channels.m3u",
+                "tv.m3u",
+                "iptv.m3u",
+                "index.m3u",
+                "indonesia.m3u",
+              ],
+              "A-Stream",
+            );
+            let tunnelItems = [];
+            if (state.tunnelUrl) {
+              const m3uTxt = await fetchTextSafe(
+                state.tunnelUrl + "/playlist.m3u",
+              );
+              if (m3uTxt && m3uTxt.includes("#EXTINF")) {
+                tunnelItems = tunnelItems.concat(
+                  parseM3U(m3uTxt, "A-Stream Tunnel"),
+                );
+              }
+              try {
+                const apiRes = await fetch(state.tunnelUrl + "/api/channels", {
+                  cache: "no-store",
+                });
+                if (apiRes.ok) {
+                  const data = await apiRes.json();
+                  const list = Array.isArray(data) ? data : data.channels || [];
+                  list.forEach((ch) => {
+                    const sources = Array.isArray(ch.s)
+                      ? ch.s
+                      : ch.url
+                        ? [ch.url]
+                        : [];
+                    sources.forEach((s) => {
+                      const u = typeof s === "string" ? s : s.u || s.url || "";
+                      if (/^https?:\/\//i.test(u)) {
+                        tunnelItems.push({
+                          name: ch.n || ch.name || "A-Stream TV",
+                          logo: ch.l || ch.logo || "",
+                          group: ch.g || ch.group || "A-Stream",
+                          tvgId: ch.id || "",
+                          source: {
+                            url: u,
+                            type:
+                              /\.mpd(\?|$)/i.test(u) || (s && s.k)
+                                ? "dash"
+                                : "hls",
+                            drmType: (s && s.drm) || "",
+                            drmKey: (s && s.k) || "",
+                            referrer: (s && s.ref) || "",
+                            userAgent: (s && s.ua) || "",
+                            tag: "A-Stream Live",
+                          },
+                        });
+                      }
+                    });
+                  });
+                }
+              } catch (e) {}
+            }
+            return repoItems.concat(tunnelItems);
+          }
+          if (sourceKey === "dhanytv") {
+            return await fetchGitHubRepoPlaylists(
+              "dhasap/dhanytv",
+              [
+                "dhanytv.m3u",
+                "televizo/dhanytv-televizo-id.m3u8",
+                "dhanytv-ott.m3u",
+              ],
+              "DhanyTV",
+            );
+          }
+          if (sourceKey === "tahoe") {
+            return await fetchGitHubRepoPlaylists(
+              "fk0u/tahoe-tv",
+              [
+                "playlist.m3u",
+                "tv.m3u",
+                "iptv.m3u",
+                "index.m3u",
+                "indonesia.m3u",
+                "id.m3u",
+              ],
+              "Tahoe-TV",
+            );
+          }
+          if (sourceKey === "windozalmi") {
+            const txt = await fetchTextSafe(
+              "https://raw.githubusercontent.com/windozalmi/Playlist_IPTV_Pribadi/m3u-ipvt/IPTV%20Indonesia%20by%20WINDO%20ZALMI?t=" +
+                Date.now(),
+            );
+            return parseM3U(txt, "WindoZalmi");
+          }
+          if (sourceKey === "iptv_org_id") {
+            const txt = await fetchTextSafe(
+              "https://iptv-org.github.io/iptv/countries/id.m3u",
+            );
+            return parseM3U(txt, "iptv-org ID");
+          }
+          if (sourceKey === "iptv_org_all") {
+            const txt = await fetchTextSafe(
+              "https://iptv-org.github.io/iptv/index.m3u",
+            );
+            return parseM3U(txt, "iptv-org Global");
+          }
+
+          const [localId, triasZt, astream, dhany, tahoe, windo, orgId] =
+            await Promise.all([
+              fetchSourceByKey("indonesia_m3u"),
+              fetchSourceByKey("trias_tvzt"),
+              fetchSourceByKey("astream"),
+              fetchSourceByKey("dhanytv"),
+              fetchSourceByKey("tahoe"),
+              fetchSourceByKey("windozalmi"),
+              fetchSourceByKey("iptv_org_id"),
+            ]);
+          return localId.concat(triasZt, astream, dhany, tahoe, windo, orgId);
+        }
+
+        async function loadSelectedPlaylist(autoPlayFirst) {
+          if (!state.unlocked) return;
+          const sourceKey = $("playlistSelect").value;
+          saveStorage("naa_selected_source_v1", sourceKey);
+          setOverlay(
+            "loading",
+            "Memuat Daftar Saluran...",
+            "Menghubungkan ke sumber playlist...",
+          );
+
+          const rawItems = await fetchSourceByKey(sourceKey);
+          const merged = mergeChannels(rawItems);
+
+          if (!merged.length) {
+            setOverlay(
+              "error",
+              "Gagal Memuat Playlist",
+              "Periksa koneksi internet Anda lalu pilih ulang sumber.",
+              true,
+            );
+            return;
+          }
+
+          state.channels = merged;
+          if (
+            state.selectedGroup !== "Semua" &&
+            state.selectedGroup !== "★ Favorit" &&
+            !merged.some((c) => c.group === state.selectedGroup)
+          ) {
+            state.selectedGroup = "Semua";
+          }
+
+          applyFilters(true);
+
+          if (autoPlayFirst) {
+            const lastId = loadStorage("naa_last_channel_v1", "");
+            const found = merged.find((c) => c.id === lastId) || merged[0];
+            if (found) {
+              playChannel(found);
+            }
+          } else if (state.currentChannel) {
+            const updatedCurrent = merged.find(
+              (c) => c.id === state.currentChannel.id,
+            );
+            if (updatedCurrent) state.currentChannel = updatedCurrent;
+          }
+        }
+
+        function applyFilters(resetLimit) {
+          const query = state.searchQuery.trim().toLowerCase();
+          state.filtered = state.channels.filter((ch) => {
+            const matchGroup =
+              state.selectedGroup === "Semua" ||
+              (state.selectedGroup === "★ Favorit"
+                ? state.favorites.includes(ch.id)
+                : ch.group === state.selectedGroup);
+            const matchQuery =
+              !query ||
+              ch.name.toLowerCase().includes(query) ||
+              ch.group.toLowerCase().includes(query);
+            return matchGroup && matchQuery;
+          });
+
+          if (resetLimit) state.renderLimit = 90;
+          renderChannelList();
+        }
+
+        function setLogoElement(container, channel) {
+          container.innerHTML = "";
+          container.style.background = "";
+          const fallbackText = (channel.name || "TV").charAt(0).toUpperCase();
+          if (channel.logo) {
+            const img = document.createElement("img");
+            img.src = channel.logo;
+            img.alt = channel.name;
+            img.loading = "lazy";
+            img.referrerPolicy = "no-referrer";
+            img.onerror = () => {
+              container.textContent = fallbackText;
+            };
+            container.appendChild(img);
+          } else {
+            container.textContent = fallbackText;
+          }
+        }
+
+        function renderChannelList() {
+          const listEl = $("channelList");
+          $("groupLabel").textContent = state.selectedGroup;
+          $("groupCount").textContent = state.filtered.length;
+          listEl.innerHTML = "";
+
+          if (!state.filtered.length) {
+            listEl.innerHTML =
+              '<div class="empty-msg">Tidak ada saluran yang cocok.</div>';
+            return;
+          }
+
+          const frag = document.createDocumentFragment();
+          const slice = state.filtered.slice(0, state.renderLimit);
+
+          slice.forEach((ch) => {
+            const row = document.createElement("div");
+            row.className =
+              "ch-item" +
+              (state.currentChannel && state.currentChannel.id === ch.id
+                ? " active"
+                : "");
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "ch-btn";
+            btn.onclick = () => playChannel(ch);
+
+            const no = document.createElement("span");
+            no.className = "ch-no";
+            no.textContent = ch.number;
+
+            const logo = document.createElement("span");
+            logo.className = "ch-logo";
+            setLogoElement(logo, ch);
+
+            const nameBox = document.createElement("span");
+            nameBox.className = "ch-name";
+            const b = document.createElement("b");
+            b.textContent = ch.name;
+            const small = document.createElement("small");
+            small.textContent =
+              ch.group +
+              (ch.sources.length > 1
+                ? " · " + ch.sources.length + " sumber"
+                : "");
+            nameBox.appendChild(b);
+            nameBox.appendChild(small);
+
+            const eq = document.createElement("span");
+            eq.className = "eq";
+            eq.innerHTML = "<i></i><i></i><i></i>";
+
+            btn.appendChild(no);
+            btn.appendChild(logo);
+            btn.appendChild(nameBox);
+            btn.appendChild(eq);
+
+            const favBtn = document.createElement("button");
+            favBtn.type = "button";
+            favBtn.className =
+              "fav-btn" + (state.favorites.includes(ch.id) ? " on" : "");
+            favBtn.title = "Favorit";
+            favBtn.innerHTML = ICONS.star;
+            favBtn.onclick = (e) => {
+              e.stopPropagation();
+              const idx = state.favorites.indexOf(ch.id);
+              if (idx >= 0) state.favorites.splice(idx, 1);
+              else state.favorites.push(ch.id);
+              saveStorage("naa_favs_v1", state.favorites);
+              favBtn.classList.toggle("on");
+            };
+
+            row.appendChild(btn);
+            row.appendChild(favBtn);
+            frag.appendChild(row);
+          });
+
+          if (state.filtered.length > state.renderLimit) {
+            const moreBtn = document.createElement("button");
+            moreBtn.type = "button";
+            moreBtn.className = "load-more-btn";
+            moreBtn.textContent =
+              "Tampilkan lebih banyak (" +
+              (state.filtered.length - state.renderLimit) +
+              " lagi)";
+            moreBtn.onclick = () => {
+              state.renderLimit += 120;
+              renderChannelList();
+            };
+            frag.appendChild(moreBtn);
+          }
+
+          listEl.appendChild(frag);
+        }
+
+        function buildAttemptQueue(channel) {
+          const queue = [];
+          const seen = new Set();
+          const preferredUrl = state.workingSourceMap[channel.id] || "";
+
+          const sortedSources = channel.sources.slice().sort((a, b) => {
+            if (a.url === preferredUrl) return -1;
+            if (b.url === preferredUrl) return 1;
+            const aDirectScore =
+              a.type === "hls" &&
+              a.url.startsWith("https://") &&
+              !a.drmKey &&
+              !a.referrer
+                ? 0
+                : 1;
+            const bDirectScore =
+              b.type === "hls" &&
+              b.url.startsWith("https://") &&
+              !b.drmKey &&
+              !b.referrer
+                ? 0
+                : 1;
+            return aDirectScore - bDirectScore;
+          });
+
+          const addAttempt = (src, mode) => {
+            const key = src.url + "|" + mode;
+            if (seen.has(key)) return;
+            seen.add(key);
+            queue.push({ src, mode });
+          };
+
+          if (state.cfWorkerUrl) {
+            sortedSources.forEach((src) => {
+              if (
+                src.referrer ||
+                src.userAgent ||
+                src.url.startsWith("http://")
+              ) {
+                addAttempt(src, "cfworker");
+              }
+            });
+          }
+
+          sortedSources.forEach((src) => {
+            if (
+              window.location.protocol === "https:" &&
+              src.url.startsWith("http://")
+            )
+              return;
+            addAttempt(src, "direct");
+          });
+
+          if (state.cfWorkerUrl) {
+            sortedSources.forEach((src) => addAttempt(src, "cfworker"));
+          }
+
+          if (state.tunnelUrl) {
+            sortedSources.forEach((src) => addAttempt(src, "tunnel"));
+          }
+
+          sortedSources.forEach((src) => {
+            if (src.type === "hls") {
+              addAttempt(src, "corsproxy");
+            }
+          });
+
+          return queue;
+        }
+
+        function rewriteUrlForMode(targetUrl, srcMeta, mode) {
+          const rawUrl = String(targetUrl || "");
+          if (mode === "cfworker" && state.cfWorkerUrl) {
+            const base = state.cfWorkerUrl.replace(/\/+$/, "");
+            let proxied = base + "/?url=" + encodeURIComponent(rawUrl);
+            if (state.proxySecret) {
+              proxied += "&key=" + encodeURIComponent(state.proxySecret);
+            }
+            if (srcMeta && srcMeta.referrer) {
+              proxied += "&ref=" + encodeURIComponent(srcMeta.referrer);
+            }
+            if (srcMeta && srcMeta.userAgent) {
+              proxied += "&ua=" + encodeURIComponent(srcMeta.userAgent);
+            }
+            return proxied;
+          }
+          if (mode === "tunnel" && state.tunnelUrl) {
+            try {
+              const u = new URL(rawUrl);
+              return (
+                state.tunnelUrl +
+                "/e30/" +
+                u.protocol.slice(0, -1) +
+                "/" +
+                u.host +
+                u.pathname +
+                u.search
+              );
+            } catch (e) {
+              return rawUrl;
+            }
+          }
+          if (mode === "corsproxy") {
+            return "https://corsproxy.io/?" + encodeURIComponent(rawUrl);
+          }
+          return rawUrl;
+        }
+
+        function isUrlAlreadyProxied(url) {
+          if (url.startsWith("https://corsproxy.io/")) return true;
+          if (state.tunnelUrl && url.startsWith(state.tunnelUrl)) return true;
+          if (
+            state.cfWorkerUrl &&
+            url.startsWith(state.cfWorkerUrl.replace(/\/+$/, ""))
+          )
+            return true;
+          return false;
+        }
+
+        function createHlsProxyLoader(srcMeta, mode) {
+          const BaseLoader = Hls.DefaultConfig.loader;
+          return class ProxyLoader extends BaseLoader {
+            load(context, config, callbacks) {
+              if (
+                mode !== "direct" &&
+                context.url &&
+                !isUrlAlreadyProxied(context.url)
+              ) {
+                context.url = rewriteUrlForMode(context.url, srcMeta, mode);
+              }
+              super.load(context, config, callbacks);
+            }
+          };
+        }
+
+        async function destroyPlayers() {
+          if (state.hls) {
+            try {
+              state.hls.destroy();
+            } catch (e) {}
+            state.hls = null;
+          }
+          if (state.shaka) {
+            const sp = state.shaka;
+            state.shaka = null;
+            try {
+              await sp.destroy();
+            } catch (e) {}
+          }
+          videoEl.removeAttribute("src");
+          videoEl.load();
+        }
+
+        function parseClearKeyConfig(rawKey) {
+          const k = String(rawKey || "").trim();
+          if (!k) return null;
+          if (/^https?:\/\//i.test(k)) {
+            return { servers: { "org.w3.clearkey": k } };
+          }
+          const clearKeys = {};
+          if (k.startsWith("{")) {
+            try {
+              const parsed = JSON.parse(k);
+              (parsed.keys || []).forEach((item) => {
+                const toHex = (b64) => {
+                  let s = String(b64).replace(/-/g, "+").replace(/_/g, "/");
+                  while (s.length % 4) s += "=";
+                  const bin = atob(s);
+                  let hex = "";
+                  for (let i = 0; i < bin.length; i++) {
+                    hex += bin.charCodeAt(i).toString(16).padStart(2, "0");
+                  }
+                  return hex;
+                };
+                if (item.kid && item.k)
+                  clearKeys[toHex(item.kid)] = toHex(item.k);
+              });
+            } catch (e) {}
+          } else {
+            k.split(",").forEach((pair) => {
+              const parts = pair.split(":");
+              if (parts[0] && parts[1]) {
+                clearKeys[parts[0].trim()] = parts[1].trim();
+              }
+            });
+          }
+          return Object.keys(clearKeys).length ? { clearKeys } : null;
+        }
+
+        function playChannel(channel) {
+          if (!channel || !state.unlocked) return;
+          const session = ++state.playSession;
+          state.currentChannel = channel;
+          state.selectedQuality = { v: -1, a: -1, t: -1 };
+          videoEl.classList.remove("v-hidden");
+
+          saveStorage("naa_last_channel_v1", channel.id);
+
+          $("topNum").textContent = channel.number;
+          $("topName").textContent = channel.name;
+          $("topGroup").textContent = channel.group;
+          $("nowNum").textContent = channel.number;
+          $("nowName").textContent = channel.name;
+          $("nowGroup").textContent =
+            channel.group +
+            (channel.sources.length > 1
+              ? " · " + channel.sources.length + " sumber"
+              : "");
+          setLogoElement($("nowLogo"), channel);
+
+          renderChannelList();
+
+          const attempts = buildAttemptQueue(channel);
+          let index = 0;
+
+          const tryNext = async () => {
+            if (session !== state.playSession || !state.unlocked) return;
+            clearTimeout(state.attemptTimer);
+            await destroyPlayers();
+            if (session !== state.playSession || !state.unlocked) return;
+
+            if (index >= attempts.length) {
+              setOverlay(
+                "error",
+                "Siaran Tidak Tersedia",
+                "Semua sumber (" +
+                  channel.sources.length +
+                  ") untuk " +
+                  channel.name +
+                  " sedang offline atau diblokir.",
+                true,
+              );
+              return;
+            }
+
+            const currentAttempt = attempts[index++];
+            const src = currentAttempt.src;
+            const playbackUrl = rewriteUrlForMode(
+              src.url,
+              src,
+              currentAttempt.mode,
+            );
+
+            const modeLabel =
+              currentAttempt.mode === "cfworker"
+                ? "via Cloudflare Worker"
+                : currentAttempt.mode === "tunnel"
+                  ? "via Tunnel"
+                  : currentAttempt.mode === "corsproxy"
+                    ? "via CORS Proxy"
+                    : "Langsung";
+
+            setOverlay(
+              "loading",
+              channel.name,
+              index === 1
+                ? "Menyambungkan siaran (" + modeLabel + ")..."
+                : "Mencoba sumber cadangan (" +
+                    index +
+                    "/" +
+                    attempts.length +
+                    " · " +
+                    modeLabel +
+                    ")...",
+            );
+
+            state.attemptTimer = setTimeout(() => {
+              if (session === state.playSession) tryNext();
+            }, 10000);
+
+            const markSuccess = () => {
+              if (session !== state.playSession) return;
+              clearTimeout(state.attemptTimer);
+              setOverlay("hide");
+              state.workingSourceMap[channel.id] = src.url;
+              saveStorage("naa_working_v1", state.workingSourceMap);
+            };
+
+            if (src.type === "dash" && window.shaka) {
+              try {
+                shaka.polyfill.installAll();
+                const player = new shaka.Player();
+                state.shaka = player;
+
+                const cfg = {
+                  streaming: { bufferingGoal: 20, rebufferingGoal: 2 },
+                };
+                const ck = parseClearKeyConfig(src.drmKey);
+                if (ck) cfg.drm = ck;
+                player.configure(cfg);
+
+                if (currentAttempt.mode !== "direct") {
+                  player
+                    .getNetworkingEngine()
+                    .registerRequestFilter((type, req) => {
+                      req.uris = req.uris.map((u) =>
+                        isUrlAlreadyProxied(u)
+                          ? u
+                          : rewriteUrlForMode(u, src, currentAttempt.mode),
+                      );
+                    });
+                }
+
+                player.addEventListener("error", () => {
+                  if (session === state.playSession) tryNext();
+                });
+
+                await player.attach(videoEl);
+                await player.load(playbackUrl);
+                markSuccess();
+                videoEl.play().catch(() => {});
+              } catch (e) {
+                if (session === state.playSession) tryNext();
+              }
+            } else if (window.Hls && Hls.isSupported()) {
+              const hls = new Hls({
+                loader: createHlsProxyLoader(src, currentAttempt.mode),
+                enableWorker: true,
+                lowLatencyMode: false,
+                manifestLoadingTimeOut: 9000,
+                levelLoadingTimeOut: 9000,
+                fragLoadingTimeOut: 14000,
+              });
+              state.hls = hls;
+
+              hls.on(Hls.Events.MANIFEST_PARSED, () => {
+                if (session !== state.playSession) return;
+                markSuccess();
+                videoEl.play().catch((err) => {
+                  if (err && err.name === "NotAllowedError") {
+                    videoEl.muted = true;
+                    videoEl.play().catch(() => {});
+                    showToast("Klik tombol suara untuk mengaktifkan audio");
+                  }
+                });
+              });
+
+              hls.on(Hls.Events.ERROR, (_, data) => {
+                if (!data.fatal || session !== state.playSession) return;
+                if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                  hls.recoverMediaError();
+                } else {
+                  tryNext();
+                }
+              });
+
+              hls.loadSource(playbackUrl);
+              hls.attachMedia(videoEl);
+            } else {
+              videoEl.src = playbackUrl;
+              videoEl.onloadedmetadata = () => {
+                markSuccess();
+                videoEl.play().catch(() => {});
+              };
+              videoEl.onerror = () => {
+                if (session === state.playSession) tryNext();
+              };
+            }
+          };
+
+          tryNext();
+        }
+
+        function zapChannel(step) {
+          const list = state.filtered.length ? state.filtered : state.channels;
+          if (!list.length) return;
+          const idx = state.currentChannel
+            ? list.findIndex((c) => c.id === state.currentChannel.id)
+            : -1;
+          const nextIdx =
+            idx < 0 ? 0 : (idx + step + list.length) % list.length;
+          playChannel(list[nextIdx]);
+        }
+
+        function openGroupModal() {
+          const counts = {};
+          state.channels.forEach((c) => {
+            counts[c.group] = (counts[c.group] || 0) + 1;
+          });
+
+          const entries = [
+            ["Semua", state.channels.length],
+            [
+              "★ Favorit",
+              state.channels.filter((c) => state.favorites.includes(c.id))
+                .length,
+            ],
+            ...Object.keys(counts)
+              .sort()
+              .map((g) => [g, counts[g]]),
+          ];
+
+          const body = $("groupList");
+          body.innerHTML = "";
+          entries.forEach(([grpName, count]) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className =
+              "opt-row" + (state.selectedGroup === grpName ? " on" : "");
+            btn.innerHTML = "<span></span><small></small>";
+            btn.firstChild.textContent = grpName;
+            btn.lastChild.textContent = count;
+            btn.onclick = () => {
+              state.selectedGroup = grpName;
+              $("groupModal").hidden = true;
+              applyFilters(true);
+            };
+            body.appendChild(btn);
+          });
+
+          $("groupModal").hidden = false;
+        }
+
+        function renderQualityBody() {
+          const body = $("qualityBody");
+          body.innerHTML = "";
+          const tab = state.qualityTab;
+          const hls = state.hls;
+          const shakaPlayer = state.shaka;
+
+          document.querySelectorAll(".tab-btn").forEach((b) => {
+            b.classList.toggle("on", b.dataset.tab === tab);
+          });
+
+          const options = [];
+          if (tab === "v") {
+            options.push(["none", "Sembunyikan Video"]);
+            options.push([-1, "Otomatis (ABR)"]);
+            if (hls && hls.levels && hls.levels.length > 1) {
+              hls.levels.forEach((lvl, i) => {
+                const label =
+                  (lvl.height ? lvl.height + "p" : "Kualitas " + (i + 1)) +
+                  (lvl.bitrate
+                    ? " · " + (lvl.bitrate / 1e6).toFixed(2) + " Mbps"
+                    : "");
+                options.push([i, label]);
+              });
+            } else if (shakaPlayer) {
+              const seen = new Set();
+              shakaPlayer.getVariantTracks().forEach((t) => {
+                const key = "s_" + t.height + "_" + t.bandwidth;
+                if (seen.has(key)) return;
+                seen.add(key);
+                options.push([
+                  key,
+                  (t.height ? t.height + "p" : "Varian") +
+                    " · " +
+                    (t.bandwidth / 1e6).toFixed(2) +
+                    " Mbps",
+                ]);
+              });
+            }
+          } else if (tab === "a") {
+            if (hls && hls.audioTracks && hls.audioTracks.length > 0) {
+              options.push([-1, "Otomatis"]);
+              hls.audioTracks.forEach((tr, i) => {
+                options.push([i, tr.name || tr.lang || "Audio " + (i + 1)]);
+              });
+            }
+          } else if (tab === "t") {
+            if (hls && hls.subtitleTracks && hls.subtitleTracks.length > 0) {
+              options.push([-1, "Nonaktif"]);
+              hls.subtitleTracks.forEach((tr, i) => {
+                options.push([i, tr.name || tr.lang || "Subtitle " + (i + 1)]);
+              });
+            }
+          }
+
+          if (!options.length) {
+            body.innerHTML =
+              '<div class="empty-msg">Tidak ada pilihan trek tambahan pada siaran ini.</div>';
+            return;
+          }
+
+          options.forEach(([val, label]) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className =
+              "opt-row" + (state.selectedQuality[tab] === val ? " on" : "");
+            btn.textContent = label;
+            btn.onclick = () => {
+              state.selectedQuality[tab] = val;
+              if (tab === "v") {
+                if (val === "none") {
+                  videoEl.classList.add("v-hidden");
+                } else {
+                  videoEl.classList.remove("v-hidden");
+                  if (hls && typeof val === "number") hls.nextLevel = val;
+                  if (shakaPlayer) {
+                    if (val === -1) {
+                      shakaPlayer.configure({ abr: { enabled: true } });
+                    } else if (
+                      typeof val === "string" &&
+                      val.startsWith("s_")
+                    ) {
+                      const [, hStr, bStr] = val.split("_");
+                      const match = shakaPlayer
+                        .getVariantTracks()
+                        .find(
+                          (t) =>
+                            String(t.height) === hStr &&
+                            String(t.bandwidth) === bStr,
+                        );
+                      if (match) {
+                        shakaPlayer.configure({ abr: { enabled: false } });
+                        shakaPlayer.selectVariantTrack(match, false);
+                      }
+                    }
+                  }
+                }
+              } else if (tab === "a" && hls && typeof val === "number") {
+                hls.audioTrack = val >= 0 ? val : 0;
+              } else if (tab === "t" && hls && typeof val === "number") {
+                hls.subtitleTrack = val;
+                hls.subtitleDisplay = val >= 0;
+              }
+              renderQualityBody();
+            };
+            body.appendChild(btn);
+          });
+        }
+
+        // Event Listeners
+        videoEl.addEventListener("playing", () => {
+          setOverlay("hide");
+        });
+
+        videoEl.addEventListener("volumechange", () => {
+          $("muteBtn").innerHTML =
+            videoEl.muted || videoEl.volume === 0 ? ICONS.mute : ICONS.vol;
+        });
+
+        $("muteBtn").onclick = () => {
+          videoEl.muted = !videoEl.muted;
+        };
+
+        $("liveBtn").onclick = () => {
+          if (state.hls && state.hls.liveSyncPosition) {
+            videoEl.currentTime = state.hls.liveSyncPosition;
+          } else if (videoEl.seekable && videoEl.seekable.length) {
+            videoEl.currentTime = videoEl.seekable.end(
+              videoEl.seekable.length - 1,
+            );
+          }
+          videoEl.play().catch(() => {});
+        };
+
+        $("fsBtn").onclick = () => {
+          const scr = $("playerScreen");
+          if (!document.fullscreenElement) {
+            if (scr.requestFullscreen) scr.requestFullscreen().catch(() => {});
+          } else {
+            if (document.exitFullscreen)
+              document.exitFullscreen().catch(() => {});
+          }
+        };
+
+        $("qualityBtn").onclick = () => {
+          state.qualityTab = "v";
+          renderQualityBody();
+          $("qualityModal").hidden = false;
+        };
+
+        $("closeQualityModal").onclick = () => {
+          $("qualityModal").hidden = true;
+        };
+
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+          btn.onclick = () => {
+            state.qualityTab = btn.dataset.tab;
+            renderQualityBody();
+          };
+        });
+
+        $("groupBtn").onclick = openGroupModal;
+        $("closeGroupModal").onclick = () => {
+          $("groupModal").hidden = true;
+        };
+
+        $("proxyBtn").onclick = () => {
+          $("cfWorkerInput").value = state.cfWorkerUrl || "";
+          $("cfSecretInput").value = state.proxySecret || "";
+          $("proxyModal").hidden = false;
+        };
+
+        $("closeProxyModal").onclick = () => {
+          $("proxyModal").hidden = true;
+        };
+
+        $("saveProxyBtn").onclick = () => {
+          const val = $("cfWorkerInput").value.trim().replace(/\/+$/, "");
+          const sec = $("cfSecretInput").value.trim();
+          state.cfWorkerUrl = val;
+          state.proxySecret = sec;
+          saveStorage("naa_cf_worker_v1", val);
+          saveStorage("naa_cf_secret_v1", sec);
+          updateProxyBadge();
+          $("proxyModal").hidden = true;
+          showToast(val ? "Pengaturan Proxy disimpan" : "Proxy dinonaktifkan");
+          if (state.currentChannel) playChannel(state.currentChannel);
+        };
+
+        $("resetProxyBtn").onclick = () => {
+          $("cfWorkerInput").value = DEFAULT_CF_WORKER;
+          $("cfSecretInput").value = DEFAULT_PROXY_SECRET;
+          state.cfWorkerUrl = DEFAULT_CF_WORKER;
+          state.proxySecret = DEFAULT_PROXY_SECRET;
+          saveStorage("naa_cf_worker_v1", DEFAULT_CF_WORKER);
+          saveStorage("naa_cf_secret_v1", DEFAULT_PROXY_SECRET);
+          updateProxyBadge();
+          $("proxyModal").hidden = true;
+          showToast("Dikembalikan ke Proxy default");
+          if (state.currentChannel) playChannel(state.currentChannel);
+        };
+
+        [$("groupModal"), $("qualityModal"), $("proxyModal")].forEach(
+          (modal) => {
+            modal.addEventListener("click", (e) => {
+              if (e.target === modal) modal.hidden = true;
+            });
+          },
+        );
+
+        $("searchInput").addEventListener("input", (e) => {
+          state.searchQuery = e.target.value;
+          applyFilters(true);
+        });
+
+        $("playlistSelect").addEventListener("change", () => {
+          loadSelectedPlaylist(true);
+        });
+
+        $("prevBtn").onclick = () => zapChannel(-1);
+        $("nextBtn").onclick = () => zapChannel(1);
+
+        $("retryBtn").onclick = () => {
+          if (state.currentChannel) playChannel(state.currentChannel);
+        };
+
+        function startMainApp() {
+          const savedSource = loadStorage("naa_selected_source_v1", "all");
+          if (
+            $("playlistSelect").querySelector(
+              'option[value="' + savedSource + '"]',
+            )
+          ) {
+            $("playlistSelect").value = savedSource;
+          }
+
+          discoverTunnel().finally(() => {
+            loadSelectedPlaylist(true);
+          });
+
+          clearInterval(state.syncTimer);
+          state.syncTimer = setInterval(
+            () => {
+              if (state.unlocked) loadSelectedPlaylist(false);
+            },
+            5 * 60 * 1000,
+          );
+        }
+
+        // Cek sesi tab aktif
+        if (sessionStorage.getItem("naa_unlocked") === "1") {
+          unlockApp();
+        }
+      })();
+    </script>
+  </body>
+</html>
